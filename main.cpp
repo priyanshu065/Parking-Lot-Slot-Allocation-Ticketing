@@ -1,6 +1,7 @@
 
 #include <iostream>
 #include <string>
+#include <ctime>
 using namespace std;
 
 // Slot class
@@ -79,13 +80,127 @@ public:
 int Slot::totalFreeSlots = 0;
 int Slot::totalSlots = 0;
 
+
+// Ticket class
+class Ticket {
+public:
+    int ticketID;
+    string vehicleNumber;
+    int slotID;
+    int floorNumber;
+    double hourlyRate;
+    time_t entryTime;
+    bool active;
+
+    Ticket(int id, string number, int slot,
+           int floor, double rate) {
+
+        ticketID = id;
+        vehicleNumber = number;
+        slotID = slot;
+        floorNumber = floor;
+        hourlyRate = rate;
+
+        entryTime = time(nullptr);
+        active = true;
+    }
+
+    void display() const {
+        cout << "\nTicket ID: " << ticketID;
+        cout << "\nVehicle Number: " << vehicleNumber;
+        cout << "\nFloor: " << floorNumber;
+        cout << "\nSlot ID: " << slotID << endl;
+    }
+};
+
+// Floor class
+class Floor {
+private:
+    int floorNumber;
+    Slot slots[5];
+
+public:
+    Floor(int number)
+        : floorNumber(number),
+          slots{
+              Slot(number * 100 + 1, "2W", 20),
+              Slot(number * 100 + 2, "2W", 20),
+              Slot(number * 100 + 3, "2W", 20),
+              Slot(number * 100 + 4, "4W", 50),
+              Slot(number * 100 + 5, "4W", 50)
+          } {
+    }
+
+    // Find and allocate a free slot
+    bool allocateSlot(string type, int &slotID,
+                      double &rate) {
+
+        for (int i = 0; i < 5; i++) {
+
+            if (slots[i].isFree() &&
+                slots[i].getVehicleType() == type) {
+
+                slots[i].park();
+
+                slotID = slots[i].getSlotID();
+                rate = slots[i].getHourlyRate();
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Release an occupied slot
+    void releaseSlot(int id) {
+
+        for (int i = 0; i < 5; i++) {
+
+            if (slots[i].getSlotID() == id &&
+                !slots[i].isFree()) {
+
+                slots[i].release();
+                return;
+            }
+        }
+    }
+
+    // Display all slots on this floor
+    void displayFloor() const {
+
+        cout << "\n----- Floor "
+             << floorNumber << " -----\n";
+
+        for (int i = 0; i < 5; i++) {
+            slots[i].display();
+        }
+    }
+
+    int getFloorNumber() const {
+        return floorNumber;
+    }
+};
+
+
 // Temporary test main
 int main() {
-    Slot s1(101, "2W", 20);
-    Slot s2(102, "4W", 50);
 
-    s1.display();
-    s2.display();
+    Floor floor1(1);
+
+    cout << "\nInitial Floor Status:";
+    floor1.displayFloor();
+
+    int slotID;
+    double rate;
+
+    if (floor1.allocateSlot("2W", slotID, rate)) {
+        cout << "\nSlot Allocated: " << slotID;
+        cout << "\nHourly Rate: Rs." << rate;
+    }
+
+    cout << "\n\nUpdated Floor Status:";
+    floor1.displayFloor();
 
     cout << "\nTotal Slots: " << Slot::totalSlots;
     cout << "\nFree Slots: " << Slot::totalFreeSlots;
