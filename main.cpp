@@ -1,33 +1,36 @@
-
 #include <iostream>
 #include <string>
+#include <vector>
+#include <fstream>
 #include <ctime>
+#include <cmath>
+#include <iomanip>
+#include <algorithm>
+
 using namespace std;
 
-// Slot class
+// ================= SLOT CLASS =================
+
 class Slot {
 private:
     int slotID;
     string vehicleType;
     bool isOccupied;
+
     const double hourlyRate;
 
 public:
     static int totalFreeSlots;
     static int totalSlots;
 
-    // Parameterized constructor
     Slot(int id, string type, double rate)
-        : slotID(id),
-          vehicleType(type),
-          isOccupied(false),
-          hourlyRate(rate) {
+        : slotID(id), vehicleType(type),
+          isOccupied(false), hourlyRate(rate) {
 
         totalFreeSlots++;
         totalSlots++;
     }
 
-    // Getter functions
     bool isFree() const {
         return !isOccupied;
     }
@@ -44,44 +47,30 @@ public:
         return hourlyRate;
     }
 
-    // Park a vehicle
     void park() {
-        if (isOccupied) {
-            cout << "Slot is already occupied!\n";
-            return;
-        }
-
         isOccupied = true;
         totalFreeSlots--;
     }
 
-    // Release a slot
     void release() {
-        if (!isOccupied) {
-            cout << "Slot is already free!\n";
-            return;
-        }
-
         isOccupied = false;
         totalFreeSlots++;
     }
 
-    // Display slot details
     void display() const {
-        cout << "Slot ID: " << slotID
-             << " | Type: " << vehicleType
-             << " | Status: "
+        cout << "Slot " << slotID << " | "
+             << vehicleType << " | "
              << (isOccupied ? "Occupied" : "Free")
              << " | Rate: Rs." << hourlyRate << "/hour\n";
     }
 };
 
-// Initialize static members
 int Slot::totalFreeSlots = 0;
 int Slot::totalSlots = 0;
 
 
-// Ticket class
+// ================= TICKET CLASS =================
+
 class Ticket {
 public:
     int ticketID;
@@ -100,7 +89,6 @@ public:
         slotID = slot;
         floorNumber = floor;
         hourlyRate = rate;
-
         entryTime = time(nullptr);
         active = true;
     }
@@ -113,7 +101,9 @@ public:
     }
 };
 
-// Floor class
+
+// ================= FLOOR CLASS =================
+
 class Floor {
 private:
     int floorNumber;
@@ -131,10 +121,10 @@ public:
           } {
     }
 
-    // Find and allocate a free slot
     bool allocateSlot(string type, int &slotID,
                       double &rate) {
 
+        // Search slots in order: nearest free slot first
         for (int i = 0; i < 5; i++) {
 
             if (slots[i].isFree() &&
@@ -152,9 +142,7 @@ public:
         return false;
     }
 
-    // Release an occupied slot
     void releaseSlot(int id) {
-
         for (int i = 0; i < 5; i++) {
 
             if (slots[i].getSlotID() == id &&
@@ -166,11 +154,8 @@ public:
         }
     }
 
-    // Display all slots on this floor
     void displayFloor() const {
-
-        cout << "\n----- Floor "
-             << floorNumber << " -----\n";
+        cout << "\n----- Floor " << floorNumber << " -----\n";
 
         for (int i = 0; i < 5; i++) {
             slots[i].display();
@@ -183,27 +168,272 @@ public:
 };
 
 
-// Temporary test main
-int main() {
+// ================= PARKING LOT CLASS =================
 
-    Floor floor1(1);
+class ParkingLot {
+private:
+    Floor floors[2];
+    vector<Ticket> tickets;
 
-    cout << "\nInitial Floor Status:";
-    floor1.displayFloor();
+    int nextTicketID;
+    double dailyCollection;
+    int totalVehiclesExited;
 
-    int slotID;
-    double rate;
+public:
+    ParkingLot()
+        : floors{Floor(1), Floor(2)},
+          nextTicketID(1001),
+          dailyCollection(0),
+          totalVehiclesExited(0) {
 
-    if (floor1.allocateSlot("2W", slotID, rate)) {
-        cout << "\nSlot Allocated: " << slotID;
-        cout << "\nHourly Rate: Rs." << rate;
+        cout << "\nParking System Initialized!\n";
     }
 
-    cout << "\n\nUpdated Floor Status:";
-    floor1.displayFloor();
+    // Static member function
+    static double getOccupancyPercentage() {
 
-    cout << "\nTotal Slots: " << Slot::totalSlots;
-    cout << "\nFree Slots: " << Slot::totalFreeSlots;
+        if (Slot::totalSlots == 0)
+            return 0;
+
+        int occupied = Slot::totalSlots -
+                       Slot::totalFreeSlots;
+
+        return (occupied * 100.0) / Slot::totalSlots;
+    }
+
+    // Vehicle entry
+    void vehicleEntry() {
+
+        string number;
+        int choice;
+
+        cout << "\nEnter Vehicle Number: ";
+        cin >> number;
+
+        cout << "\n1. Two Wheeler";
+        cout << "\n2. Four Wheeler";
+        cout << "\nSelect Vehicle Type: ";
+        cin >> choice;
+
+        string type;
+
+        if (choice == 1)
+            type = "2W";
+        else if (choice == 2)
+            type = "4W";
+        else {
+            cout << "Invalid vehicle type!\n";
+            return;
+        }
+
+        int slotID = -1;
+        double rate = 0;
+        bool allocated = false;
+        int floorNumber = 0;
+
+        // Find nearest available slot across floors
+        for (int i = 0; i < 2; i++) {
+
+            if (floors[i].allocateSlot(type, slotID, rate)) {
+
+                allocated = true;
+                floorNumber = floors[i].getFloorNumber();
+                break;
+            }
+        }
+
+        if (!allocated) {
+            cout << "\nSorry! No suitable slot available.\n";
+            return;
+        }
+
+        // Generate ticket
+        Ticket newTicket(nextTicketID++, number,
+                         slotID, floorNumber, rate);
+
+        newTicket.display();
+
+        tickets.push_back(newTicket);
+
+        cout << "\nVehicle Parked Successfully!\n";
+    }
+
+    // Vehicle exit
+    void vehicleExit() {
+
+        int id;
+
+        cout << "\nEnter Ticket ID: ";
+        cin >> id;
+
+        for (int i = 0; i < (int)tickets.size(); i++) {
+
+            if (tickets[i].ticketID == id &&
+                tickets[i].active) {
+
+                time_t exitTime = time(nullptr);
+
+                double seconds = difftime(
+                    exitTime, tickets[i].entryTime
+                );
+
+                // Minimum one hour charge
+                int hours = max(1,
+                    (int)ceil(seconds / 3600.0));
+
+                double fee = hours * tickets[i].hourlyRate;
+
+                cout << "\n========== PARKING BILL ==========\n";
+                cout << "Vehicle: " << tickets[i].vehicleNumber;
+                cout << "\nParking Duration: " << hours << " hour(s)";
+                cout << "\nHourly Rate: Rs." << tickets[i].hourlyRate;
+                cout << "\nTotal Fee: Rs." << fee;
+                cout << "\n==================================\n";
+
+                // Release the slot
+                for (int j = 0; j < 2; j++) {
+
+                    if (floors[j].getFloorNumber() ==
+                        tickets[i].floorNumber) {
+
+                        floors[j].releaseSlot(tickets[i].slotID);
+                        break;
+                    }
+                }
+
+                tickets[i].active = false;
+
+                dailyCollection += fee;
+                totalVehiclesExited++;
+
+                cout << "\nVehicle Exited Successfully!\n";
+
+                return;
+            }
+        }
+
+        cout << "\nInvalid or already used Ticket ID!\n";
+    }
+
+    // Display parking status
+    void displayStatus() const {
+
+        cout << "\n========== PARKING STATUS ==========\n";
+
+        for (int i = 0; i < 2; i++) {
+            floors[i].displayFloor();
+        }
+    }
+
+    // Occupancy report
+    void occupancyReport() const {
+
+        cout << "\n========== OCCUPANCY REPORT ==========\n";
+
+        cout << "Total Slots: " << Slot::totalSlots;
+        cout << "\nFree Slots: " << Slot::totalFreeSlots;
+
+        cout << "\nOccupied Slots: "
+             << Slot::totalSlots - Slot::totalFreeSlots;
+
+        cout << fixed << setprecision(2);
+
+        cout << "\nOccupancy Percentage: "
+             << getOccupancyPercentage() << "%";
+
+        cout << "\n======================================\n";
+    }
+
+    // Save collection to file
+    void saveCollection() const {
+
+        ofstream file("collection.txt", ios::app);
+
+        if (!file) {
+            cout << "Unable to open collection file!\n";
+            return;
+        }
+
+        time_t now = time(nullptr);
+        tm *localTime = localtime(&now);
+
+        file << "\nDate: "
+             << put_time(localTime, "%d-%m-%Y");
+
+        file << "\nTotal Vehicles: " << totalVehiclesExited;
+
+        file << "\nTotal Collection: Rs."
+             << dailyCollection;
+
+        file << "\n------------------------------\n";
+
+        file.close();
+
+        cout << "\nCollection saved successfully!\n";
+    }
+
+    // Destructor
+    ~ParkingLot() {
+        cout << "\nParking System Closed.\n";
+    }
+};
+
+
+// ================= MAIN FUNCTION =================
+
+int main() {
+
+    ParkingLot parking;
+
+    int choice;
+
+    do {
+
+        cout << "\n\n====================================";
+        cout << "\n    PARKING LOT MANAGEMENT SYSTEM";
+        cout << "\n====================================";
+
+        cout << "\n1. Vehicle Entry";
+        cout << "\n2. Vehicle Exit";
+        cout << "\n3. Display Parking Status";
+        cout << "\n4. Occupancy Report";
+        cout << "\n5. Save Daily Collection";
+        cout << "\n6. Exit";
+
+        cout << "\n\nEnter Your Choice: ";
+        cin >> choice;
+
+        switch (choice) {
+
+            case 1:
+                parking.vehicleEntry();
+                break;
+
+            case 2:
+                parking.vehicleExit();
+                break;
+
+            case 3:
+                parking.displayStatus();
+                break;
+
+            case 4:
+                parking.occupancyReport();
+                break;
+
+            case 5:
+                parking.saveCollection();
+                break;
+
+            case 6:
+                cout << "\nThank you for using our system!\n";
+                break;
+
+            default:
+                cout << "\nInvalid Choice! Try Again.\n";
+        }
+
+    } while (choice != 6);
 
     return 0;
 }
